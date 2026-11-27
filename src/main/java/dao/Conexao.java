@@ -8,7 +8,7 @@ public final class Conexao {
     private static final String URL =
         "jdbc:mysql://localhost:3306/banco_digital?useSSL=false&serverTimezone=America/Sao_Paulo";
     private static final String USUARIO = "root";
-    private static final String SENHA = "aluno";
+    private static final String SENHA = "";
 
     private Conexao() {}
 

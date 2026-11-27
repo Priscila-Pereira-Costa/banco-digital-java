@@ -5,7 +5,7 @@ package rede;
  *
  * @author Priscila
  */
-package rede;
+
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -53,19 +53,22 @@ public class ClienteSocketBanco {
                 String conta = teclado.readLine();
                 String requisicao;
 
-                if (opcao.equals("1")) {
-                    requisicao = "CONSULTAR;" + conta;
-                } else if (opcao.equals("2")) {
-                    System.out.print("Valor do depósito: ");
-                    String valor = teclado.readLine();
-                    requisicao = "DEPOSITAR;" + conta + ";" + valor;
-                } else if (opcao.equals("3")) {
-                    System.out.print("Valor do saque: ");
-                    String valor = teclado.readLine();
-                    requisicao = "SACAR;" + conta + ";" + valor;
-                } else {
-                    System.out.println("Opção inválida.");
-                    continue;
+                switch (opcao) {
+                    case "1" -> requisicao = "CONSULTAR;" + conta;
+                    case "2" ->                         {
+                            System.out.print("Valor do depósito: ");
+                            String valor = teclado.readLine();
+                            requisicao = "DEPOSITAR;" + conta + ";" + valor;
+                        }
+                    case "3" ->                         {
+                            System.out.print("Valor do saque: ");
+                            String valor = teclado.readLine();
+                            requisicao = "SACAR;" + conta + ";" + valor;
+                        }
+                    default -> {
+                        System.out.println("Opção inválida.");
+                        continue;
+                    }
                 }
 
                 saida.println(requisicao);

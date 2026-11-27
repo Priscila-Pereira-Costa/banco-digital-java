@@ -5,7 +5,7 @@ package rede;
  *
  * @author Priscila
  */
-package rede;
+
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -50,12 +50,10 @@ public class ServidorRestBanco {
         try {
             // Rota: /contas
             if (partes.length == 2) {
-                if (metodo.equals("GET")) {
-                    listarContas(troca);
-                } else if (metodo.equals("POST")) {
-                    cadastrarConta(troca);
-                } else {
-                    enviarJson(troca, 405, "{\"erro\":\"Metodo nao permitido\"}");
+                switch (metodo) {
+                    case "GET" -> listarContas(troca);
+                    case "POST" -> cadastrarConta(troca);
+                    default -> enviarJson(troca, 405, "{\"erro\":\"Metodo nao permitido\"}");
                 }
                 return;
             }
@@ -64,17 +62,10 @@ public class ServidorRestBanco {
             if (partes.length == 3) {
                 int numero = Integer.parseInt(partes[2]);
                 switch (metodo) {
-                    case "GET":
-                        consultarConta(troca, numero);
-                        break;
-                    case "PUT":
-                        atualizarConta(troca, numero);
-                        break;
-                    case "DELETE":
-                        removerConta(troca, numero);
-                        break;
-                    default:
-                        enviarJson(troca, 405, "{\"erro\":\"Metodo nao permitido\"}");
+                    case "GET" -> consultarConta(troca, numero);
+                    case "PUT" -> atualizarConta(troca, numero);
+                    case "DELETE" -> removerConta(troca, numero);
+                    default -> enviarJson(troca, 405, "{\"erro\":\"Metodo nao permitido\"}");
                 }
                 return;
             }
@@ -83,12 +74,10 @@ public class ServidorRestBanco {
             if (partes.length == 4 && metodo.equals("POST")) {
                 int numero = Integer.parseInt(partes[2]);
                 String subrecurso = partes[3];
-                if (subrecurso.equals("depositos")) {
-                    realizarDeposito(troca, numero);
-                } else if (subrecurso.equals("saques")) {
-                    realizarSaque(troca, numero);
-                } else {
-                    enviarJson(troca, 404, "{\"erro\":\"Endpoint nao encontrado\"}");
+                switch (subrecurso) {
+                    case "depositos" -> realizarDeposito(troca, numero);
+                    case "saques" -> realizarSaque(troca, numero);
+                    default -> enviarJson(troca, 404, "{\"erro\":\"Endpoint nao encontrado\"}");
                 }
                 return;
             }
@@ -97,9 +86,7 @@ public class ServidorRestBanco {
 
         } catch (NumberFormatException e) {
             enviarJson(troca, 400, "{\"erro\":\"Numero de conta ou valor invalido\"}");
-        } catch (SaldoInsuficienteException e) {
-            enviarJson(troca, 400, "{\"erro\":\"" + escaparJson(e.getMessage()) + "\"}");
-        } catch (IllegalArgumentException e) {
+        } catch (SaldoInsuficienteException | IllegalArgumentException e) {
             enviarJson(troca, 400, "{\"erro\":\"" + escaparJson(e.getMessage()) + "\"}");
         } catch (SQLException e) {
             enviarJson(troca, 500, "{\"erro\":\"Erro no banco de dados: " + escaparJson(e.getMessage()) + "\"}");
@@ -229,11 +216,12 @@ public class ServidorRestBanco {
     }
 
     private static void enviarJson(HttpExchange troca, int status, String json) throws IOException {
-        troca.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
-        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
-        troca.sendResponseHeaders(status, bytes.length);
-        troca.getResponseBody().write(bytes);
-        troca.close();
+        try (troca) {
+            troca.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+            byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+            troca.sendResponseHeaders(status, bytes.length);
+            troca.getResponseBody().write(bytes);
+        }
     }
 
     private static String escaparJson(String texto) {

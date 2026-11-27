@@ -5,7 +5,7 @@ package rede;
  *
  * @author Priscila
  */
-package rede;
+
 
 import java.io.IOException;
 import java.net.URI;
@@ -70,7 +70,7 @@ public class CotacaoService {
     public static void main(String[] args) {
         try {
             System.out.println(consultarCotacoes());
-        } catch (Exception e) {
+        } catch (IOException | InterruptedException e) {
             System.out.println("Falha ao consultar API externa: " + e.getMessage());
         }
     }

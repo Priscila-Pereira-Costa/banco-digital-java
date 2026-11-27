@@ -5,7 +5,7 @@ package rede;
  *
  * @author Priscila
  */
-package rede;
+
 
 import dao.ContaDAO;
 import dao.TransferenciaService;
@@ -18,6 +18,7 @@ import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.sql.SQLException;
 import java.util.Locale;
 
 public class ServidorSocketBanco {
@@ -97,7 +98,7 @@ public class ServidorSocketBanco {
             }
         } catch (SaldoInsuficienteException e) {
             return "ERRO;SALDO_INSUFICIENTE";
-        } catch (Exception e) {
+        } catch (NumberFormatException | SQLException e) {
             return "ERRO;" + e.getMessage();
         }
     }
