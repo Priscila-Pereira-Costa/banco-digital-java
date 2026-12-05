@@ -34,11 +34,11 @@ public class PrincipalFrame extends JFrame {
     public PrincipalFrame() {
         setTitle("Banco Digital - Operações e Concorrência");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(850, 580);
+        setSize(900, 600);
         setLocationRelativeTo(null);
 
         JPanel transferencia = new JPanel(new GridLayout(5, 2, 8, 8));
-        transferencia.setBorder(BorderFactory.createTitledBorder("Operações ( Contas- Sacar/Depositar)"));
+        transferencia.setBorder(BorderFactory.createTitledBorder("Operações (Contas - Sacar/Depositar)"));
 
         transferencia.add(new JLabel("Conta origem:"));
         transferencia.add(txtOrigem);
@@ -80,8 +80,18 @@ public class PrincipalFrame extends JFrame {
         historico.add(topo, BorderLayout.NORTH);
         historico.add(new JScrollPane(tabela), BorderLayout.CENTER);
 
-        JButton btnContas = new JButton("Listar contas");
+        // Rodapé organizado em 2 linhas para acomodar as novas funcionalidades
+        JButton btnContas = new JButton("Listar Contas");
         btnContas.addActionListener(e -> listarContas());
+
+        JButton btnAbrirConta = new JButton("Nova Conta");
+        btnAbrirConta.addActionListener(e -> abrirConta());
+
+        JButton btnEncerrarConta = new JButton("Encerrar Conta");
+        btnEncerrarConta.addActionListener(e -> encerrarConta());
+
+        JButton btnResumo = new JButton("Resumo Geral");
+        btnResumo.addActionListener(e -> exibirResumoBanco());
 
         JButton btnConcorrencia = new JButton("Simular Concorrência (10 Threads)");
         btnConcorrencia.addActionListener(e -> simularConcorrencia());
@@ -89,8 +99,11 @@ public class PrincipalFrame extends JFrame {
         JButton btnCotacao = new JButton("Cotação (API)");
         btnCotacao.addActionListener(e -> consultarCotacaoMoedas());
 
-        JPanel rodape = new JPanel(new GridLayout(1, 3, 8, 0));
+        JPanel rodape = new JPanel(new GridLayout(2, 3, 8, 8));
         rodape.add(btnContas);
+        rodape.add(btnAbrirConta);
+        rodape.add(btnEncerrarConta);
+        rodape.add(btnResumo);
         rodape.add(btnConcorrencia);
         rodape.add(btnCotacao);
 
@@ -169,6 +182,132 @@ public class PrincipalFrame extends JFrame {
         }
     }
 
+    // NOVA FUNCIONALIDADE 1: Abrir Nova Conta
+    private void abrirConta() {
+        try {
+            String strNum = JOptionPane.showInputDialog(this, "Número da nova conta:");
+            if (strNum == null || strNum.trim().isEmpty()) return;
+            int numero = Integer.parseInt(strNum.trim());
+
+            String titular = JOptionPane.showInputDialog(this, "Nome do titular:");
+            if (titular == null || titular.trim().isEmpty()) return;
+
+            String strSaldo = JOptionPane.showInputDialog(this, "Saldo inicial (R$):", "0.00");
+            if (strSaldo == null || strSaldo.trim().isEmpty()) return;
+            double saldoInicial = Double.parseDouble(strSaldo.trim().replace(",", "."));
+
+            if (saldoInicial < 0) {
+                throw new IllegalArgumentException("O saldo inicial não pode ser negativo.");
+            }
+
+            ContaDAO dao = new ContaDAO();
+            if (dao.buscarPorNumero(numero) != null) {
+                JOptionPane.showMessageDialog(this, "Já existe uma conta com o número " + numero + "!",
+                        "Erro", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            Conta nova = new Conta(numero, titular.trim(), saldoInicial);
+            dao.inserir(nova);
+
+            JOptionPane.showMessageDialog(this,
+                    String.format("Conta %d criada com sucesso para %s!", numero, titular.trim()),
+                    "Nova Conta", JOptionPane.INFORMATION_MESSAGE);
+
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Número ou saldo inválido.",
+                    "Erro", JOptionPane.ERROR_MESSAGE);
+        } catch (IllegalArgumentException | SQLException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Erro", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // NOVA FUNCIONALIDADE 2: Encerrar Conta (Exige saldo zerado)
+    private void encerrarConta() {
+        try {
+            String sugestao = txtOrigem.getText().trim();
+            String strNum = JOptionPane.showInputDialog(this,
+                    "Informe o número da conta a encerrar:", sugestao);
+            if (strNum == null || strNum.trim().isEmpty()) return;
+
+            int numero = Integer.parseInt(strNum.trim());
+            ContaDAO dao = new ContaDAO();
+            Conta conta = dao.buscarPorNumero(numero);
+
+            if (conta == null) {
+                JOptionPane.showMessageDialog(this, "Conta " + numero + " não encontrada.",
+                        "Erro", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            if (Math.abs(conta.getSaldo()) > 0.001) {
+                JOptionPane.showMessageDialog(this,
+                        String.format("Não é possível encerrar a conta %d.%nSaldo atual: R$ %.2f (deve ser R$ 0,00).",
+                                numero, conta.getSaldo()),
+                        "Saldo Pendente", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            int confirmacao = JOptionPane.showConfirmDialog(this,
+                    String.format("Confirma o encerramento definitivo da conta %d (%s)?",
+                            conta.getNumero(), conta.getTitular()),
+                    "Confirmar Encerramento", JOptionPane.YES_NO_OPTION);
+
+            if (confirmacao == JOptionPane.YES_OPTION) {
+                dao.remover(numero);;
+                JOptionPane.showMessageDialog(this, "Conta " + numero + " encerrada com sucesso!");
+            }
+
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Informe um número de conta válido.",
+                    "Erro", JOptionPane.ERROR_MESSAGE);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Erro ao encerrar conta (verifique se há transferências vinculadas): " + ex.getMessage(),
+                    "Erro SQL", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // NOVA FUNCIONALIDADE 3: Resumo Consolidado do Banco
+    private void exibirResumoBanco() {
+        try {
+            List<Conta> contas = new ContaDAO().listar();
+            if (contas.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Nenhuma conta cadastrada.");
+                return;
+            }
+
+            int totalContas = contas.size();
+            double somaSaldos = 0.0;
+            Conta maiorConta = contas.get(0);
+
+            for (Conta c : contas) {
+                somaSaldos += c.getSaldo();
+                if (c.getSaldo() > maiorConta.getSaldo()) {
+                    maiorConta = c;
+                }
+            }
+
+            double mediaSaldo = somaSaldos / totalContas;
+            String resumo = String.format(
+                    "=== RESUMO FINANCEIRO DO BANCO ===%n%n" +
+                    "Total de Contas Ativas: %d%n" +
+                    "Patrimônio Total Custodiado: R$ %.2f%n" +
+                    "Saldo Médio por Conta: R$ %.2f%n" +
+                    "Maior Saldo: Conta %d (%s) — R$ %.2f",
+                    totalContas, somaSaldos, mediaSaldo,
+                    maiorConta.getNumero(), maiorConta.getTitular(), maiorConta.getSaldo());
+
+            JOptionPane.showMessageDialog(this, resumo,
+                    "Resumo Geral", JOptionPane.INFORMATION_MESSAGE);
+
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Erro", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     private void simularConcorrencia() {
         int contaTeste = 1001;
         try {
@@ -180,7 +319,6 @@ public class PrincipalFrame extends JFrame {
 
         final int numeroConta = contaTeste;
 
-        
         new Thread(() -> {
             try {
                 ContaDAO dao = new ContaDAO();
@@ -192,7 +330,7 @@ public class PrincipalFrame extends JFrame {
                 }
 
                 double saldoInicial = antes.getSaldo();
-                int totalThreads = 10; // 5 depósitos de R$ 50 e 5 saques de R$ 30 simultâneos
+                int totalThreads = 10;
                 CountDownLatch largada = new CountDownLatch(1);
                 List<Thread> workers = new ArrayList<>();
                 List<String> erros = java.util.Collections.synchronizedList(new ArrayList<>());
@@ -201,7 +339,7 @@ public class PrincipalFrame extends JFrame {
                     final boolean isDeposito = (i % 2 == 0);
                     Thread t = new Thread(() -> {
                         try {
-                            largada.await(); // Todas as threads arrancam exatamente ao mesmo tempo
+                            largada.await();
                             if (isDeposito) {
                                 service.depositar(numeroConta, 50.0);
                             } else {
@@ -222,7 +360,7 @@ public class PrincipalFrame extends JFrame {
                 }
 
                 Conta depois = dao.buscarPorNumero(numeroConta);
-                double saldoEsperado = saldoInicial + (5 * 50.0) - (5 * 30.0); // + R$ 100,00 líquido
+                double saldoEsperado = saldoInicial + (5 * 50.0) - (5 * 30.0);
 
                 String resumo = String.format(
                         "Teste de Concorrência (10 Threads simultâneas na conta %d)%n" +
@@ -284,16 +422,17 @@ public class PrincipalFrame extends JFrame {
                     "Erro", JOptionPane.ERROR_MESSAGE);
         }
     }
+
     private void consultarCotacaoMoedas() {
-        new Thread(() -> {
-            try {
-                String resultado = rede.CotacaoService.consultarCotacoes();
-                SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this,
-                        resultado, "Cotação de Moedas (API REST)", JOptionPane.INFORMATION_MESSAGE));
-            } catch (Exception ex) {
-                SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this,
-                        "Erro ao consultar cotação: " + ex.getMessage(),
-                        "Erro de Rede", JOptionPane.ERROR_MESSAGE));
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String resultado = rede.CotacaoService.consultarCotacoes();
+                    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(PrincipalFrame.this, resultado, "Cotação de Moedas (API REST)", JOptionPane.INFORMATION_MESSAGE));
+                } catch (Exception ex) {
+                    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(PrincipalFrame.this, "Erro ao consultar cotação: " + ex.getMessage(), "Erro de Rede", JOptionPane.ERROR_MESSAGE));
+                }
             }
         }).start();
     }
